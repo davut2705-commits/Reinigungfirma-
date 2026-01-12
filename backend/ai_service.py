@@ -186,7 +186,7 @@ Bewerte ob die Reinigung gründlich durchgeführt wurde."""
     try:
         response = await chat.send_message(UserMessage(
             text=prompt,
-            image_contents=all_images
+            file_contents=all_images
         ))
         
         json_str = response.strip()
