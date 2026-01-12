@@ -763,6 +763,144 @@ async def get_time_entries(user: dict = Depends(get_current_user)):
 
 # ============== INVOICE ROUTES ==============
 
+# Company info for invoices (would normally come from settings)
+COMPANY_INFO = {
+    "name": "CleanFlow GmbH",
+    "address": "Reinigungsstraße 42",
+    "zip_city": "80331 München",
+    "country": "Deutschland",
+    "phone": "+49 (0) 89 123 456 78",
+    "email": "info@cleanflow.de",
+    "website": "www.cleanflow.de",
+    "tax_id": "DE123456789",  # USt-IdNr.
+    "tax_number": "143/123/12345",  # Steuernummer
+    "bank_name": "Sparkasse München",
+    "iban": "DE89 3704 0044 0532 0130 00",
+    "bic": "COBADEFFXXX",
+    "ceo": "Max Müller"
+}
+
+def generate_invoice_number():
+    """Generate sequential invoice number: RE-YYYY-XXXX"""
+    year = datetime.now().year
+    # In production, this would query the DB for the last number
+    random_num = uuid.uuid4().hex[:4].upper()
+    return f"RE-{year}-{random_num}"
+
+def generate_invoice_document(invoice_data: dict, customer: dict, line_items: list) -> str:
+    """Generate a professional invoice document"""
+    
+    inv_date = datetime.fromisoformat(invoice_data["created_at"].replace('Z', '+00:00'))
+    due_date = invoice_data.get("due_date", "")
+    
+    # Format service period
+    service_info = ""
+    if invoice_data.get("service_date"):
+        service_info = f"Leistungsdatum:      {invoice_data['service_date']}"
+    elif invoice_data.get("service_period_start") and invoice_data.get("service_period_end"):
+        service_info = f"Leistungszeitraum:   {invoice_data['service_period_start']} - {invoice_data['service_period_end']}"
+    
+    # Build line items table
+    items_lines = []
+    for i, item in enumerate(line_items, 1):
+        desc = item.get("description", "")[:40].ljust(40)
+        qty = f"{item.get('quantity', 1):.1f}".rjust(6)
+        unit = item.get("unit", "Stk").ljust(4)
+        price = f"{item.get('unit_price', 0):.2f} €".rjust(12)
+        total = f"{item.get('total', 0):.2f} €".rjust(12)
+        items_lines.append(f"  {i:02d}. {desc} {qty} {unit} {price} {total}")
+    
+    items_table = "\n".join(items_lines) if items_lines else "  Keine Positionen"
+    
+    subtotal = invoice_data.get("subtotal", 0)
+    tax_rate = invoice_data.get("tax_rate", 19.0)
+    tax_amount = invoice_data.get("tax_amount", 0)
+    total = invoice_data.get("amount", 0)
+    
+    document = f"""
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                                  RECHNUNG                                      ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────┬─────────────────────────────────────────┐
+│ RECHNUNGSSTELLER                    │ RECHNUNGSEMPFÄNGER                      │
+├─────────────────────────────────────┼─────────────────────────────────────────┤
+│ {COMPANY_INFO['name']:<35} │ {customer.get('name', ''):<39} │
+│ {COMPANY_INFO['address']:<35} │ {(customer.get('address', '') or '')[:39]:<39} │
+│ {COMPANY_INFO['zip_city']:<35} │                                         │
+│ {COMPANY_INFO['country']:<35} │ {(customer.get('email', '') or ''):<39} │
+│                                     │ {(customer.get('phone', '') or ''):<39} │
+│ Tel: {COMPANY_INFO['phone']:<30} │                                         │
+│ E-Mail: {COMPANY_INFO['email']:<27} │                                         │
+└─────────────────────────────────────┴─────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                            RECHNUNGSDETAILS                                    │
+├───────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│  Rechnungsnummer:      {invoice_data.get('invoice_number', ''):<52} │
+│  Rechnungsdatum:       {inv_date.strftime('%d.%m.%Y'):<52} │
+│  Fälligkeitsdatum:     {due_date:<52} │
+│  {service_info:<72} │
+│  Kundennummer:         {customer.get('id', '')[:20]:<52} │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                              LEISTUNGEN                                        │
+├───────────────────────────────────────────────────────────────────────────────┤
+│  Pos. Beschreibung                              Menge  Einh.    Preis     Gesamt │
+│  ─────────────────────────────────────────────────────────────────────────────│
+{items_table}
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                              ZUSAMMENFASSUNG                                   │
+├───────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│                                          Nettobetrag:        {subtotal:>12.2f} € │
+│                                          MwSt. ({tax_rate:.0f}%):         {tax_amount:>12.2f} € │
+│                                          ─────────────────────────────────── │
+│                                          GESAMTBETRAG:       {total:>12.2f} € │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                            ZAHLUNGSINFORMATIONEN                               │
+├───────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│  Bitte überweisen Sie den Gesamtbetrag bis zum {due_date} auf folgendes    │
+│  Konto:                                                                       │
+│                                                                               │
+│  Kontoinhaber:    {COMPANY_INFO['name']:<56} │
+│  Bank:            {COMPANY_INFO['bank_name']:<56} │
+│  IBAN:            {COMPANY_INFO['iban']:<56} │
+│  BIC:             {COMPANY_INFO['bic']:<56} │
+│                                                                               │
+│  Verwendungszweck: {invoice_data.get('invoice_number', ''):<55} │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+{f"Hinweise: {invoice_data.get('notes', '')}" if invoice_data.get('notes') else ""}
+
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                            RECHTLICHE HINWEISE                                 │
+├───────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│  {COMPANY_INFO['name']} • {COMPANY_INFO['address']} • {COMPANY_INFO['zip_city']:<27} │
+│  Geschäftsführer: {COMPANY_INFO['ceo']:<57} │
+│  USt-IdNr.: {COMPANY_INFO['tax_id']:<63} │
+│  Steuernummer: {COMPANY_INFO['tax_number']:<60} │
+│                                                                               │
+│  Gerichtsstand: München • Handelsregister: HRB 123456                        │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+                    Vielen Dank für Ihr Vertrauen!
+"""
+    return document.strip()
+
 @api_router.post("/invoices", response_model=InvoiceResponse)
 async def create_invoice(data: InvoiceCreate, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
     customer = await db.customers.find_one({"id": data.customer_id}, {"_id": 0})
@@ -770,16 +908,69 @@ async def create_invoice(data: InvoiceCreate, user: dict = Depends(require_role(
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden")
     
     invoice_id = str(uuid.uuid4())
+    invoice_number = generate_invoice_number()
+    
+    # Process line items or use provided amount
+    line_items = []
+    subtotal = 0
+    
+    if data.line_items:
+        for item in data.line_items:
+            item_dict = item.model_dump()
+            item_dict["total"] = item.quantity * item.unit_price
+            subtotal += item_dict["total"]
+            line_items.append(item_dict)
+    elif data.amount:
+        # Create single line item from amount
+        subtotal = data.amount / 1.19  # Reverse calculate net from gross
+        line_items = [{
+            "description": "Reinigungsdienstleistungen",
+            "quantity": 1,
+            "unit": "Pausch.",
+            "unit_price": subtotal,
+            "total": subtotal
+        }]
+    
+    # Calculate tax
+    tax_rate = 19.0
+    tax_amount = round(subtotal * (tax_rate / 100), 2)
+    total_amount = round(subtotal + tax_amount, 2)
+    
+    # Set service date to today if not provided
+    service_date = data.service_date or datetime.now(timezone.utc).strftime("%d.%m.%Y")
+    
     invoice_doc = {
         "id": invoice_id,
-        **data.model_dump(),
+        "invoice_number": invoice_number,
+        "customer_id": data.customer_id,
+        "order_ids": data.order_ids,
+        "line_items": line_items,
+        "subtotal": round(subtotal, 2),
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "amount": total_amount,
         "status": "pending",
+        "due_date": data.due_date,
+        "service_date": service_date,
+        "service_period_start": data.service_period_start,
+        "service_period_end": data.service_period_end,
         "paid_at": None,
+        "notes": data.notes,
+        "payment_terms": data.payment_terms or "Zahlbar innerhalb von 14 Tagen ohne Abzug",
         "created_at": datetime.now(timezone.utc).isoformat()
     }
+    
+    # Generate invoice document
+    invoice_doc["invoice_document"] = generate_invoice_document(invoice_doc, customer, line_items)
+    
     await db.invoices.insert_one(invoice_doc)
     
-    return InvoiceResponse(**invoice_doc, customer_name=customer["name"])
+    return InvoiceResponse(
+        **invoice_doc,
+        customer_name=customer["name"],
+        customer_address=customer.get("address"),
+        customer_email=customer.get("email")
+    )
 
 @api_router.get("/invoices", response_model=List[InvoiceResponse])
 async def get_invoices(status: Optional[str] = None, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
@@ -787,14 +978,62 @@ async def get_invoices(status: Optional[str] = None, user: dict = Depends(requir
     if status:
         query["status"] = status
     
-    invoices = await db.invoices.find(query, {"_id": 0}).to_list(1000)
+    invoices = await db.invoices.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
     
     result = []
     for invoice in invoices:
         customer = await db.customers.find_one({"id": invoice["customer_id"]}, {"_id": 0})
-        result.append(InvoiceResponse(**invoice, customer_name=customer["name"] if customer else None))
+        
+        # Ensure all required fields exist for older invoices
+        invoice.setdefault("invoice_number", f"RE-{invoice['id'][:8].upper()}")
+        invoice.setdefault("line_items", [])
+        invoice.setdefault("subtotal", invoice.get("amount", 0) / 1.19)
+        invoice.setdefault("tax_rate", 19.0)
+        invoice.setdefault("tax_amount", invoice.get("subtotal", 0) * 0.19)
+        
+        result.append(InvoiceResponse(
+            **invoice,
+            customer_name=customer["name"] if customer else None,
+            customer_address=customer.get("address") if customer else None,
+            customer_email=customer.get("email") if customer else None
+        ))
     
     return result
+
+@api_router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
+async def get_invoice(invoice_id: str, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden")
+    
+    customer = await db.customers.find_one({"id": invoice["customer_id"]}, {"_id": 0})
+    
+    # Ensure all required fields exist
+    invoice.setdefault("invoice_number", f"RE-{invoice['id'][:8].upper()}")
+    invoice.setdefault("line_items", [])
+    invoice.setdefault("subtotal", invoice.get("amount", 0) / 1.19)
+    invoice.setdefault("tax_rate", 19.0)
+    invoice.setdefault("tax_amount", invoice.get("subtotal", 0) * 0.19)
+    
+    # Generate document if not exists
+    if not invoice.get("invoice_document") and customer:
+        invoice["invoice_document"] = generate_invoice_document(
+            invoice, 
+            customer, 
+            invoice.get("line_items", [])
+        )
+        # Update in DB
+        await db.invoices.update_one(
+            {"id": invoice_id},
+            {"$set": {"invoice_document": invoice["invoice_document"]}}
+        )
+    
+    return InvoiceResponse(
+        **invoice,
+        customer_name=customer["name"] if customer else None,
+        customer_address=customer.get("address") if customer else None,
+        customer_email=customer.get("email") if customer else None
+    )
 
 @api_router.put("/invoices/{invoice_id}/pay")
 async def mark_invoice_paid(invoice_id: str, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
