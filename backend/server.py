@@ -178,23 +178,47 @@ class TimeEntryResponse(BaseModel):
     duration_minutes: Optional[int] = None
 
 # Invoice Models
+class InvoiceLineItem(BaseModel):
+    description: str
+    quantity: float = 1
+    unit: str = "Stk"  # Stk, Std, qm, etc.
+    unit_price: float
+    total: Optional[float] = None
+
 class InvoiceCreate(BaseModel):
     customer_id: str
     order_ids: List[str] = []
-    amount: float
+    line_items: Optional[List[InvoiceLineItem]] = None
+    amount: Optional[float] = None  # Will be calculated if line_items provided
     due_date: str
+    service_date: Optional[str] = None  # Leistungsdatum
+    service_period_start: Optional[str] = None  # Leistungszeitraum von
+    service_period_end: Optional[str] = None  # Leistungszeitraum bis
     notes: Optional[str] = None
+    payment_terms: Optional[str] = None  # Zahlungsbedingungen
 
 class InvoiceResponse(BaseModel):
     id: str
+    invoice_number: str
     customer_id: str
     customer_name: Optional[str] = None
+    customer_address: Optional[str] = None
+    customer_email: Optional[str] = None
     order_ids: List[str] = []
-    amount: float
+    line_items: List[dict] = []
+    subtotal: float
+    tax_rate: float = 19.0
+    tax_amount: float
+    amount: float  # Brutto
     status: str  # pending, paid, overdue
     due_date: str
+    service_date: Optional[str] = None
+    service_period_start: Optional[str] = None
+    service_period_end: Optional[str] = None
     paid_at: Optional[str] = None
     notes: Optional[str] = None
+    payment_terms: Optional[str] = None
+    invoice_document: Optional[str] = None
     created_at: str
 
 # Notification Models
