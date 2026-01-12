@@ -824,6 +824,13 @@ class CleanFlowAPITester:
             self.test_user_management()
             self.test_notifications()
             
+            # NEW AI FEATURE TESTS
+            self.test_ai_chat()
+            self.test_ai_cleaning_analysis()
+            self.test_ai_quality_control()
+            self.test_marketplace_functionality()
+            self.test_quotes_management()
+            
         except Exception as e:
             self.log(f"❌ Test suite failed with error: {str(e)}", "ERROR")
         
