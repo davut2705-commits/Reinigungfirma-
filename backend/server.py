@@ -925,6 +925,128 @@ async def ai_analyze_cleaning(data: CleaningAnalysisRequest):
     await db.ai_analyses.insert_one(analysis_doc)
     
     result["analysis_id"] = analysis_id
+    
+    # Generate automatic quote document
+    freq_labels = {
+        "daily": "täglich",
+        "3x_weekly": "3x wöchentlich",
+        "2x_weekly": "2x wöchentlich", 
+        "1x_weekly": "1x wöchentlich",
+        "monthly": "monatlich"
+    }
+    room_labels = {
+        "office": "Büro",
+        "medical": "Arztpraxis",
+        "restaurant": "Gastronomie",
+        "staircase": "Treppenhaus",
+        "residential": "Wohnung",
+        "retail": "Einzelhandel",
+        "industrial": "Industrie",
+        "other": "Gewerbefläche"
+    }
+    dirt_labels = {
+        "light": "leicht",
+        "medium": "mittel",
+        "heavy": "stark"
+    }
+    
+    # Build included services list
+    base_services = [
+        "Bodenreinigung (Saugen/Wischen)",
+        "Staubwischen aller Oberflächen",
+        "Papierkorb-Entleerung",
+        "Sanitärreinigung (falls vorhanden)"
+    ]
+    
+    if result.get("room_type") == "medical":
+        base_services.append("Desinfektion aller Kontaktflächen")
+    if result.get("room_type") == "restaurant":
+        base_services.extend(["Küchenreinigung", "Fettfilter-Reinigung"])
+    if data.cleaning_tasks:
+        base_services.extend(data.cleaning_tasks)
+    
+    # Remove duplicates
+    base_services = list(dict.fromkeys(base_services))
+    
+    quote_text = f"""
+═══════════════════════════════════════════════════════════════
+                         ANGEBOT
+                      CleanFlow GmbH
+═══════════════════════════════════════════════════════════════
+
+Angebots-Nr.: {analysis_id[:8].upper()}
+Datum: {datetime.now().strftime('%d.%m.%Y')}
+
+───────────────────────────────────────────────────────────────
+                    OBJEKTINFORMATIONEN
+───────────────────────────────────────────────────────────────
+
+Objekttyp:           {room_labels.get(result.get('room_type', 'other'), 'Gewerbefläche')}
+Geschätzte Fläche:   {result.get('area_sqm', 0)} m²
+Verschmutzungsgrad:  {dirt_labels.get(result.get('dirt_level', 'medium'), 'mittel')}
+
+{result.get('room_description', '')}
+
+───────────────────────────────────────────────────────────────
+                    LEISTUNGSUMFANG
+───────────────────────────────────────────────────────────────
+
+Reinigungsfrequenz:  {freq_labels.get(result.get('recommended_frequency', '1x_weekly'), '1x wöchentlich')}
+Geschätzte Dauer:    ca. {result.get('estimated_time_hours', 0)} Stunden pro Einsatz
+Mitarbeiter:         {result.get('workers_needed', 1)} Person(en)
+
+Enthaltene Leistungen:
+{chr(10).join(['  ✓ ' + s for s in base_services])}
+
+{('Besondere Anforderungen:' + chr(10) + chr(10).join(['  • ' + r for r in result.get('special_requirements', [])])) if result.get('special_requirements') else ''}
+
+───────────────────────────────────────────────────────────────
+                       PREISÜBERSICHT
+───────────────────────────────────────────────────────────────
+
+Preis pro Reinigung:              {result.get('price_per_cleaning', 0):>10.2f} €
+                                  ─────────────
+Monatlicher Gesamtpreis:          {result.get('monthly_price', 0):>10.2f} € *
+
+* Bei {freq_labels.get(result.get('recommended_frequency', '1x_weekly'), '1x wöchentlich')}er Reinigung
+
+───────────────────────────────────────────────────────────────
+                       KONDITIONEN
+───────────────────────────────────────────────────────────────
+
+• Alle Preise verstehen sich zzgl. gesetzlicher MwSt.
+• Reinigungsmittel und Equipment inklusive
+• Flexible Terminvereinbarung möglich
+• Monatliche Abrechnung
+• Kündigungsfrist: 4 Wochen zum Monatsende
+• Kostenlose Probereinigung auf Anfrage
+
+───────────────────────────────────────────────────────────────
+                        KONTAKT
+───────────────────────────────────────────────────────────────
+
+Bei Fragen zu diesem Angebot stehen wir Ihnen gerne zur Verfügung.
+
+CleanFlow GmbH
+Tel: +49 (0) 89 123 456 78
+E-Mail: info@cleanflow.de
+Web: www.cleanflow.de
+
+═══════════════════════════════════════════════════════════════
+        Dieses Angebot wurde automatisch erstellt.
+           Gültigkeit: 30 Tage ab Ausstellungsdatum
+═══════════════════════════════════════════════════════════════
+"""
+    
+    result["quote_document"] = quote_text.strip()
+    result["quote_number"] = analysis_id[:8].upper()
+    
+    # Update analysis with quote
+    await db.ai_analyses.update_one(
+        {"id": analysis_id},
+        {"$set": {"quote_document": quote_text.strip(), "quote_number": analysis_id[:8].upper()}}
+    )
+    
     return result
 
 @api_router.post("/ai/quality-control")
