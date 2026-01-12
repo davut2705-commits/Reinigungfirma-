@@ -89,6 +89,25 @@ class CleanFlowAPITester:
         """Test user registration and login for all roles"""
         self.log("=== Testing User Registration & Login ===")
         
+        # First test the specific admin login mentioned in the request
+        admin_login_data = {
+            "email": "admin@cleanflow.de",
+            "password": "admin123"
+        }
+        
+        success, response = self.run_test(
+            "Login existing admin user",
+            "POST",
+            "auth/login",
+            200,
+            data=admin_login_data
+        )
+        
+        if success and 'access_token' in response:
+            self.tokens['existing_admin'] = response['access_token']
+            self.test_data['existing_admin_user'] = response['user']
+            self.log("✅ Existing admin user login successful")
+        
         # Test data for different roles
         users = [
             {
@@ -147,7 +166,7 @@ class CleanFlowAPITester:
                 self.log(f"❌ Failed to register {user_data['role']} user", "ERROR")
 
         # Test /auth/me endpoint
-        for role in ['admin', 'office', 'cleaner']:
+        for role in ['existing_admin', 'admin', 'office', 'cleaner']:
             if role in self.tokens:
                 self.run_test(
                     f"Get {role} user profile",
