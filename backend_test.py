@@ -327,12 +327,17 @@ class CleanFlowAPITester:
         """Test order CRUD operations"""
         self.log("=== Testing Order Management ===")
         
-        if ('admin' not in self.tokens or 'property' not in self.test_data or 
+        # Use existing admin token if available, otherwise use newly created admin
+        admin_token = None
+        if 'existing_admin' in self.tokens:
+            admin_token = self.tokens['existing_admin']
+        elif 'admin' in self.tokens:
+            admin_token = self.tokens['admin']
+        
+        if (not admin_token or 'property' not in self.test_data or 
             'cleaner_user' not in self.test_data):
             self.log("❌ Missing required data for order tests", "ERROR")
             return
-            
-        admin_token = self.tokens['admin']
         property_id = self.test_data['property']['id']
         cleaner_id = self.test_data['cleaner_user']['id']
         
