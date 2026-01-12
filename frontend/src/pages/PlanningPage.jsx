@@ -226,8 +226,8 @@ export default function PlanningPage() {
                         <div className="flex items-center gap-2">
                           <User className="w-4 h-4 text-slate-400" />
                           <Select 
-                            value={order.assigned_to || ''} 
-                            onValueChange={(value) => handleAssign(order.id, value)}
+                            value={order.assigned_to || 'none'} 
+                            onValueChange={(value) => handleAssign(order.id, value === 'none' ? null : value)}
                           >
                             <SelectTrigger 
                               className="flex-1"
@@ -236,7 +236,7 @@ export default function PlanningPage() {
                               <SelectValue placeholder="Mitarbeiter zuweisen" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">Nicht zugewiesen</SelectItem>
+                              <SelectItem value="none">Nicht zugewiesen</SelectItem>
                               {cleaners.map(cleaner => (
                                 <SelectItem key={cleaner.id} value={cleaner.id}>
                                   {cleaner.name}
