@@ -834,6 +834,322 @@ async def get_dashboard_stats(user: dict = Depends(require_role([UserRole.ADMIN,
         completed_today=completed_today
     )
 
+# ============== AI ROUTES ==============
+
+from ai_service import analyze_cleaning_photos, analyze_quality_control, chat_with_assistant, find_matching_companies
+
+# AI Models
+class CleaningAnalysisRequest(BaseModel):
+    images: List[str]  # Base64 encoded images
+    additional_info: Optional[str] = None
+    cleaning_frequency: Optional[str] = None  # 1x_weekly, 2x_weekly, etc.
+    cleaning_tasks: Optional[List[str]] = None  # specific tasks
+
+class QualityControlRequest(BaseModel):
+    before_images: List[str]
+    after_images: List[str]
+    checklist_items: Optional[List[str]] = None
+
+class ChatRequest(BaseModel):
+    message: str
+    conversation_id: Optional[str] = None
+
+class QuoteRequest(BaseModel):
+    analysis_id: str
+    customer_name: str
+    customer_email: Optional[str] = None
+    customer_phone: Optional[str] = None
+    notes: Optional[str] = None
+
+# Marketplace Models
+class CompanyRegistration(BaseModel):
+    company_name: str
+    email: EmailStr
+    phone: str
+    address: str
+    service_areas: List[str]
+    services: List[str]
+    description: Optional[str] = None
+    logo_base64: Optional[str] = None
+
+class ServiceRequest(BaseModel):
+    location: str
+    services: List[str]
+    area_sqm: Optional[float] = None
+    preferred_date: Optional[str] = None
+    contact_name: str
+    contact_email: EmailStr
+    contact_phone: str
+    notes: Optional[str] = None
+
+@api_router.post("/ai/analyze-cleaning")
+async def ai_analyze_cleaning(data: CleaningAnalysisRequest):
+    """KI-Reinigungsanalyse - Fotos analysieren und Angebot erstellen"""
+    if not data.images:
+        raise HTTPException(status_code=400, detail="Mindestens ein Bild erforderlich")
+    
+    if len(data.images) > 10:
+        raise HTTPException(status_code=400, detail="Maximal 10 Bilder erlaubt")
+    
+    result = await analyze_cleaning_photos(
+        images_base64=data.images,
+        additional_info=data.additional_info or ""
+    )
+    
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    
+    # Override frequency if provided
+    if data.cleaning_frequency:
+        result["recommended_frequency"] = data.cleaning_frequency
+        # Recalculate monthly price
+        freq_multipliers = {
+            "daily": 22, "3x_weekly": 13, "2x_weekly": 9,
+            "1x_weekly": 4.3, "monthly": 1
+        }
+        result["monthly_price"] = round(
+            result["price_per_cleaning"] * freq_multipliers.get(data.cleaning_frequency, 4.3), 2
+        )
+    
+    if data.cleaning_tasks:
+        result["requested_tasks"] = data.cleaning_tasks
+    
+    # Store analysis in database
+    analysis_id = str(uuid.uuid4())
+    analysis_doc = {
+        "id": analysis_id,
+        "type": "cleaning_analysis",
+        **result,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.ai_analyses.insert_one(analysis_doc)
+    
+    result["analysis_id"] = analysis_id
+    return result
+
+@api_router.post("/ai/quality-control")
+async def ai_quality_control(data: QualityControlRequest, user: dict = Depends(get_current_user)):
+    """KI-Qualitätskontrolle - Vorher/Nachher Vergleich"""
+    if not data.before_images or not data.after_images:
+        raise HTTPException(status_code=400, detail="Vorher- und Nachher-Bilder erforderlich")
+    
+    result = await analyze_quality_control(
+        before_images=data.before_images,
+        after_images=data.after_images,
+        checklist_items=data.checklist_items
+    )
+    
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    
+    # Store result
+    qc_id = str(uuid.uuid4())
+    qc_doc = {
+        "id": qc_id,
+        "type": "quality_control",
+        "user_id": user["id"],
+        **result,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.ai_analyses.insert_one(qc_doc)
+    
+    result["qc_id"] = qc_id
+    return result
+
+@api_router.post("/ai/chat")
+async def ai_chat(data: ChatRequest):
+    """KI-Verkaufsassistent - Chat für Kundenanfragen"""
+    if not data.message.strip():
+        raise HTTPException(status_code=400, detail="Nachricht erforderlich")
+    
+    # Get conversation history if exists
+    conversation_history = []
+    if data.conversation_id:
+        conv = await db.ai_conversations.find_one({"id": data.conversation_id}, {"_id": 0})
+        if conv:
+            conversation_history = conv.get("messages", [])
+    
+    response = await chat_with_assistant(
+        message=data.message,
+        conversation_history=conversation_history
+    )
+    
+    # Store conversation
+    conv_id = data.conversation_id or str(uuid.uuid4())
+    message_entry = {
+        "role": "user",
+        "content": data.message,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    response_entry = {
+        "role": "assistant", 
+        "content": response,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.ai_conversations.update_one(
+        {"id": conv_id},
+        {
+            "$push": {"messages": {"$each": [message_entry, response_entry]}},
+            "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}
+        },
+        upsert=True
+    )
+    
+    return {
+        "response": response,
+        "conversation_id": conv_id
+    }
+
+@api_router.post("/ai/create-quote")
+async def create_quote_from_analysis(data: QuoteRequest, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
+    """Angebot aus KI-Analyse erstellen"""
+    analysis = await db.ai_analyses.find_one({"id": data.analysis_id}, {"_id": 0})
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analyse nicht gefunden")
+    
+    quote_id = str(uuid.uuid4())
+    quote_doc = {
+        "id": quote_id,
+        "analysis_id": data.analysis_id,
+        "customer_name": data.customer_name,
+        "customer_email": data.customer_email,
+        "customer_phone": data.customer_phone,
+        "area_sqm": analysis.get("area_sqm"),
+        "room_type": analysis.get("room_type"),
+        "price_per_cleaning": analysis.get("price_per_cleaning"),
+        "monthly_price": analysis.get("monthly_price"),
+        "frequency": analysis.get("recommended_frequency"),
+        "estimated_time_hours": analysis.get("estimated_time_hours"),
+        "workers_needed": analysis.get("workers_needed"),
+        "notes": data.notes,
+        "status": "pending",  # pending, accepted, rejected
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.quotes.insert_one(quote_doc)
+    
+    return quote_doc
+
+@api_router.get("/quotes")
+async def get_quotes(status: Optional[str] = None, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
+    """Alle Angebote abrufen"""
+    query = {}
+    if status:
+        query["status"] = status
+    
+    quotes = await db.quotes.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return quotes
+
+# ============== MARKETPLACE ROUTES ==============
+
+@api_router.post("/marketplace/register-company")
+async def register_company(data: CompanyRegistration):
+    """Reinigungsfirma im Marktplatz registrieren"""
+    # Check if email already exists
+    existing = await db.marketplace_companies.find_one({"email": data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="E-Mail bereits registriert")
+    
+    company_id = str(uuid.uuid4())
+    company_doc = {
+        "id": company_id,
+        **data.model_dump(),
+        "rating": 0,
+        "review_count": 0,
+        "verified": False,
+        "available_today": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.marketplace_companies.insert_one(company_doc)
+    
+    return {"id": company_id, "message": "Firma erfolgreich registriert"}
+
+@api_router.get("/marketplace/companies")
+async def list_marketplace_companies(
+    location: Optional[str] = None,
+    service: Optional[str] = None
+):
+    """Alle Reinigungsfirmen im Marktplatz auflisten"""
+    query = {"verified": True}
+    
+    if location:
+        query["service_areas"] = location
+    if service:
+        query["services"] = service
+    
+    companies = await db.marketplace_companies.find(
+        query, 
+        {"_id": 0, "email": 0, "phone": 0}  # Hide contact info in public listing
+    ).sort("rating", -1).to_list(50)
+    
+    return companies
+
+@api_router.post("/marketplace/request-service")
+async def request_service(data: ServiceRequest):
+    """Reinigungsanfrage im Marktplatz stellen"""
+    request_id = str(uuid.uuid4())
+    
+    # Find matching companies
+    all_companies = await db.marketplace_companies.find(
+        {"verified": True}, 
+        {"_id": 0}
+    ).to_list(100)
+    
+    matches = await find_matching_companies(data.model_dump(), all_companies)
+    
+    request_doc = {
+        "id": request_id,
+        **data.model_dump(),
+        "matched_companies": [m["id"] for m in matches[:5]],
+        "status": "open",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.marketplace_requests.insert_one(request_doc)
+    
+    return {
+        "request_id": request_id,
+        "matched_companies": matches[:5],
+        "message": f"{len(matches)} passende Firmen gefunden"
+    }
+
+@api_router.post("/marketplace/companies/{company_id}/review")
+async def add_company_review(
+    company_id: str,
+    rating: int,
+    comment: Optional[str] = None
+):
+    """Bewertung für Firma abgeben"""
+    if rating < 1 or rating > 5:
+        raise HTTPException(status_code=400, detail="Bewertung muss zwischen 1-5 sein")
+    
+    company = await db.marketplace_companies.find_one({"id": company_id})
+    if not company:
+        raise HTTPException(status_code=404, detail="Firma nicht gefunden")
+    
+    # Add review
+    review_id = str(uuid.uuid4())
+    review_doc = {
+        "id": review_id,
+        "company_id": company_id,
+        "rating": rating,
+        "comment": comment,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.marketplace_reviews.insert_one(review_doc)
+    
+    # Update company rating
+    current_rating = company.get("rating", 0)
+    review_count = company.get("review_count", 0)
+    new_rating = ((current_rating * review_count) + rating) / (review_count + 1)
+    
+    await db.marketplace_companies.update_one(
+        {"id": company_id},
+        {"$set": {"rating": round(new_rating, 1)}, "$inc": {"review_count": 1}}
+    )
+    
+    return {"message": "Bewertung gespeichert", "new_rating": round(new_rating, 1)}
+
 # ============== HEALTH CHECK ==============
 
 @api_router.get("/")
