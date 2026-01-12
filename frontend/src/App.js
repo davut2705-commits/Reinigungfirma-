@@ -201,6 +201,32 @@ function AppRoutes() {
         } 
       />
 
+      {/* AI & Marketplace Routes */}
+      <Route 
+        path="/ki-analyse" 
+        element={
+          <ProtectedRoute allowedRoles={['admin', 'office']}>
+            <AIAnalysisPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/qualitaetskontrolle" 
+        element={
+          <ProtectedRoute>
+            <QualityControlPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/marktplatz" 
+        element={
+          <ProtectedRoute allowedRoles={['admin', 'office']}>
+            <MarketplacePage />
+          </ProtectedRoute>
+        } 
+      />
+
       {/* Shared Routes */}
       <Route 
         path="/benachrichtigungen" 
