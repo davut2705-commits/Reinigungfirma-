@@ -1,75 +1,77 @@
 # CleanFlow - Reinigungsmanagement App PRD
 
 ## Original Problem Statement
-Reinigungsfirma Management App mit 4 Hauptbereichen:
-1. **Dashboard (Inhaber/Büro)** - Heutige Aufträge, Mitarbeiter im Einsatz, Offene Rechnungen, Schnelle Übersicht
-2. **Mitarbeiter-Ansicht** - Tagesaufgaben, Uhrzeit & Objekt, Button: Arbeitszeit starten, Status: erledigt/offen
-3. **Checkliste (vor Ort beim Kunden)** - Räume abhaken (WC, Büro, Küche usw.), Foto hochladen, Kommentar schreiben, Auftrag abschließen
-4. **Admin/Planung** - Aufträge erstellen, Mitarbeiter zuweisen, Kunden & Objekte verwalten, Wiederkehrende Reinigungen planen
+Reinigungsfirma Management App mit 4 Hauptbereichen + KI-Features:
+
+### Basis-Features:
+1. **Dashboard (Inhaber/Büro)** - Heutige Aufträge, Mitarbeiter im Einsatz, Offene Rechnungen
+2. **Mitarbeiter-Ansicht** - Tagesaufgaben, Arbeitszeit starten/stoppen
+3. **Checkliste (vor Ort beim Kunden)** - Räume abhaken, Foto hochladen, Kommentar
+4. **Admin/Planung** - Aufträge erstellen, Mitarbeiter zuweisen, Kunden & Objekte verwalten
+
+### KI-Features (NEU):
+1. **KI-Reinigungsanalyse** - Fotos hochladen → KI erkennt Fläche, Verschmutzung, Objekttyp → Automatisches Angebot
+2. **KI-Qualitätskontrolle** - Vorher/Nachher-Fotos vergleichen → Qualitätsbewertung
+3. **KI-Verkaufsassistent** - 24/7 Chatbot für Kundenanfragen auf Website & in App
+4. **Marktplatz** - Reinigungsfirmen können sich registrieren, Kunden können anfragen
 
 ## User Choices
 - Sprache: Nur Deutsch
 - Authentifizierung: JWT-basiert
 - Benutzerrollen: Admin, Büro, Reinigungskraft
 - Foto-Upload: Lokal in Datenbank (Base64)
-- Benachrichtigungen: Email, SMS, In-App (Email/SMS MOCKED)
-
-## User Personas
-1. **Administrator** - Voller Zugriff auf alle Funktionen, Mitarbeiterverwaltung
-2. **Büro-Mitarbeiter** - Kundenverwaltung, Auftragsverwaltung, Planung, Rechnungen
-3. **Reinigungskraft** - Eigene Aufgaben sehen, Arbeitszeit starten/stoppen, Checklisten bearbeiten
-
-## Core Requirements (Static)
-- [x] Rollenbasierte Authentifizierung
-- [x] Dashboard mit Statistiken
-- [x] Kundenverwaltung (CRUD)
-- [x] Objektverwaltung mit Räumen
-- [x] Auftragsverwaltung mit Zuweisung
-- [x] Arbeitszeiterfassung (Start/Stop)
-- [x] Checklisten mit Foto-Upload
-- [x] Rechnungsverwaltung
-- [x] Planungsansicht mit Kalender
-- [x] In-App Benachrichtigungen
+- KI-Modell: Gemini 3 Flash (via Emergent LLM Key)
+- Benachrichtigungen: Email, SMS (MOCKED), In-App
 
 ## Architecture
-- **Backend**: FastAPI (Python) + MongoDB
+- **Backend**: FastAPI (Python) + MongoDB + emergentintegrations
 - **Frontend**: React + Tailwind CSS + Shadcn UI
+- **KI**: Gemini 3 Flash via Emergent LLM Key
 - **Authentication**: JWT Tokens
-- **Database**: MongoDB (Motor async driver)
 
-## What's Been Implemented (December 2025)
+## What's Been Implemented (January 2025)
 
-### Backend APIs
-- `/api/auth/register` - Benutzerregistrierung
-- `/api/auth/login` - Benutzeranmeldung
-- `/api/auth/me` - Aktuelle Benutzerdaten
-- `/api/users` - Benutzerverwaltung
-- `/api/customers` - Kundenverwaltung (CRUD)
-- `/api/properties` - Objektverwaltung (CRUD)
-- `/api/orders` - Auftragsverwaltung (CRUD)
-- `/api/checklists` - Checklisten mit Foto-Upload
-- `/api/time-entries` - Arbeitszeiterfassung
-- `/api/invoices` - Rechnungsverwaltung
-- `/api/notifications` - Benachrichtigungen
-- `/api/dashboard/stats` - Dashboard Statistiken
+### Basis-Features ✅
+- Benutzerauthentifizierung (Admin, Büro, Reinigungskraft)
+- Dashboard mit Statistiken
+- Kundenverwaltung (CRUD)
+- Objektverwaltung mit Räumen
+- Auftragsverwaltung mit Zuweisung
+- Arbeitszeiterfassung (Start/Stop)
+- Checklisten mit Foto-Upload
+- Rechnungsverwaltung
+- Planungsansicht mit Kalender
+- In-App Benachrichtigungen
 
-### Frontend Pages
-- Login/Registrierung (mit Rollenauswahl)
-- Admin Dashboard (Statistiken, heutige Aufträge, offene Rechnungen)
-- Mitarbeiter Dashboard (Tagesaufgaben, Arbeitszeit)
-- Checkliste (Räume abhaken, Fotos, Kommentare)
-- Aufträge (Liste, Neu erstellen)
-- Kunden (Liste, Neu erstellen)
-- Objekte (Liste, Neu erstellen, Räume definieren)
-- Rechnungen (Liste, Neu erstellen, Als bezahlt markieren)
-- Planung (Wochenübersicht, Kalender, Mitarbeiterzuweisung)
-- Mitarbeiterverwaltung (Aktivieren/Deaktivieren)
-- Benachrichtigungen
-- Profil
+### KI-Features ✅
+- **KI-Reinigungsanalyse** `/api/ai/analyze-cleaning`
+  - Analysiert Fotos von Räumen
+  - Erkennt: Fläche (qm), Verschmutzungsgrad, Objekttyp
+  - Berechnet: Preis pro Reinigung, Monatspreis, geschätzte Zeit, benötigte Mitarbeiter
+  
+- **KI-Qualitätskontrolle** `/api/ai/quality-control`
+  - Vergleicht Vorher/Nachher-Fotos
+  - Gibt Bewertung (1-10)
+  - Identifiziert Probleme und positive Aspekte
+  - Empfehlungen für Verbesserungen
+  
+- **KI-Verkaufsassistent** `/api/ai/chat`
+  - 24/7 Chat für Kundenanfragen
+  - Beantwortet Fragen zu Preisen und Leistungen
+  - Erstellt grobe Angebote
+  - Empfiehlt Foto-Analyse für genaue Preise
+
+- **Marktplatz**
+  - Firmenregistrierung `/api/marketplace/register-company`
+  - Firmenliste `/api/marketplace/companies`
+  - Service-Anfragen `/api/marketplace/request-service`
+  - Bewertungssystem `/api/marketplace/companies/{id}/review`
 
 ### Testing Results
-- Backend: 100% (39/39 Tests bestanden)
-- Frontend: 95% (UI funktioniert vollständig)
+- Backend: 100% (51/51 Tests bestanden)
+- KI-Chat: ✅ Funktioniert
+- KI-Analyse: ✅ Funktioniert
+- KI-Qualitätskontrolle: ✅ Funktioniert
 
 ## Prioritized Backlog
 
@@ -79,27 +81,28 @@ Reinigungsfirma Management App mit 4 Hauptbereichen:
 - Auftragsverwaltung
 - Checklisten
 - Arbeitszeiterfassung
+- KI-Reinigungsanalyse
+- KI-Qualitätskontrolle
+- KI-Chat
 
 ### P1 (High Priority) - Pending
-- [ ] Email-Benachrichtigungen aktivieren (SendGrid API Key benötigt)
-- [ ] SMS-Benachrichtigungen aktivieren (Twilio API Keys benötigt)
-- [ ] Wiederkehrende Aufträge automatisch erstellen (Cron Job)
-- [ ] PDF-Export für Rechnungen
+- [ ] Standortbasierte Firmensuche (Geo-Koordinaten)
+- [ ] PDF-Export für Angebote und Rechnungen
+- [ ] Email-Benachrichtigungen aktivieren (SendGrid Key)
+- [ ] SMS-Benachrichtigungen aktivieren (Twilio Keys)
 
 ### P2 (Medium Priority) - Pending
-- [ ] Bearbeiten von Kunden/Objekten/Aufträgen
-- [ ] Löschen mit Bestätigung
-- [ ] Statistiken pro Zeitraum filtern
-- [ ] Mitarbeiter-Leistungsübersicht
+- [ ] Marktplatz Admin-Bereich (Firmen verifizieren)
+- [ ] Marktplatz Provisionen/Abo-System
+- [ ] Uber-Modell: Automatische Auftragszuweisung
 
 ### P3 (Low Priority) - Pending
 - [ ] Dark Mode
-- [ ] Mehrsprachigkeit (DE/EN)
 - [ ] Push-Benachrichtigungen
 - [ ] Offline-Modus für Reinigungskräfte
+- [ ] Multi-Sprache (DE/EN)
 
 ## Next Tasks
-1. SendGrid API Key für Email-Benachrichtigungen integrieren
-2. Twilio API Keys für SMS-Benachrichtigungen integrieren
-3. PDF-Export für Rechnungen implementieren
-4. Wiederkehrende Aufträge Cron Job einrichten
+1. Marktplatz Firmen verifizieren (Admin-Funktion)
+2. PDF-Export für KI-Angebote
+3. Standortbasierte Suche implementieren
