@@ -10,7 +10,10 @@ import {
   Settings,
   LogOut,
   Sparkles,
-  UserCircle
+  UserCircle,
+  Brain,
+  CheckCircle2,
+  Store
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
@@ -23,6 +26,10 @@ const navItems = [
   { path: '/mitarbeiter-verwaltung', label: 'Mitarbeiter', icon: UserCircle, roles: ['admin'] },
   { path: '/planung', label: 'Planung', icon: Calendar, roles: ['admin', 'office'] },
   { path: '/rechnungen', label: 'Rechnungen', icon: FileText, roles: ['admin', 'office'] },
+  { type: 'divider', roles: ['admin', 'office'] },
+  { path: '/ki-analyse', label: 'KI-Analyse', icon: Brain, roles: ['admin', 'office'] },
+  { path: '/qualitaetskontrolle', label: 'Qualitätskontrolle', icon: CheckCircle2, roles: ['admin', 'office', 'cleaner'] },
+  { path: '/marktplatz', label: 'Marktplatz', icon: Store, roles: ['admin', 'office'] },
 ];
 
 export default function Sidebar() {
