@@ -76,7 +76,7 @@ Standardtür = ca. 2m hoch, Schreibtisch = ca. 1.5m breit."""
     try:
         response = await chat.send_message(UserMessage(
             text=prompt,
-            image_contents=image_contents
+            file_contents=image_contents
         ))
         
         # Parse JSON from response
