@@ -180,11 +180,16 @@ class CleanFlowAPITester:
         """Test customer CRUD operations"""
         self.log("=== Testing Customer Management ===")
         
-        if 'admin' not in self.tokens:
+        # Use existing admin token if available, otherwise use newly created admin
+        admin_token = None
+        if 'existing_admin' in self.tokens:
+            admin_token = self.tokens['existing_admin']
+        elif 'admin' in self.tokens:
+            admin_token = self.tokens['admin']
+        
+        if not admin_token:
             self.log("❌ No admin token available for customer tests", "ERROR")
             return
-            
-        admin_token = self.tokens['admin']
         
         # Create customer
         customer_data = {
