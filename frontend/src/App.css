@@ -1,34 +1,293 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* CleanFlow App Styles */
+
+/* Layout */
+.app-layout {
+    min-height: 100vh;
+    display: flex;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
+/* Sidebar styles */
+.sidebar {
+    width: 16rem;
+    background: white;
+    border-right: 1px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 40;
+    transition: transform 0.3s ease-in-out;
+}
+
+.sidebar-collapsed {
+    transform: translateX(-100%);
+}
+
+@media (min-width: 1024px) {
+    .sidebar {
+        position: sticky;
+        transform: none !important;
     }
 }
 
-.App-header {
-    background-color: #0f0f10;
+/* Main content */
+.main-content {
+    flex: 1;
     min-height: 100vh;
+    background: hsl(var(--background));
+}
+
+@media (min-width: 1024px) {
+    .main-content {
+        margin-left: 0;
+    }
+}
+
+/* Mobile bottom navigation */
+.mobile-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    border-top: 1px solid hsl(var(--border));
+    z-index: 50;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (min-width: 1024px) {
+    .mobile-nav {
+        display: none;
+    }
+}
+
+/* Dashboard grid */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+    .dashboard-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .dashboard-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* Stat cards */
+.stat-card {
+    background: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    transition: box-shadow 0.2s ease-in-out;
+}
+
+.stat-card:hover {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+.stat-icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Task cards */
+.task-card {
+    background: white;
+    border-radius: 0.75rem;
+    border-left-width: 4px;
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    transition: background-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.task-card:hover {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+.task-card:active {
+    background: hsl(var(--muted));
+}
+
+/* Checklist items */
+.checklist-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: white;
+    border-radius: 0.75rem;
+    border: 1px solid hsl(var(--border));
+    margin-bottom: 0.5rem;
+    transition: all 0.2s ease-in-out;
+}
+
+.checklist-item.checked {
+    background: hsl(var(--success) / 0.1);
+    border-color: hsl(var(--success) / 0.3);
+}
+
+.checklist-checkbox {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 2px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    flex-shrink: 0;
+}
+
+.checklist-checkbox.checked {
+    background: hsl(var(--success));
+    border-color: hsl(var(--success));
+}
+
+/* Photo upload area */
+.photo-upload {
+    width: 100%;
+    aspect-ratio: 4/3;
+    border: 2px dashed hsl(var(--border));
+    border-radius: 0.75rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    background: hsl(var(--muted) / 0.5);
 }
 
-.App-link {
-    color: #61dafb;
+.photo-upload:hover {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary) / 0.05);
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
+.photo-upload.has-photo {
+    border-style: solid;
+    border-color: hsl(var(--success));
+}
+
+/* Status badges */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid;
+}
+
+.status-open {
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.2);
+}
+
+.status-in-progress {
+    background: hsl(var(--warning) / 0.1);
+    color: hsl(38 92% 40%);
+    border-color: hsl(var(--warning) / 0.2);
+}
+
+.status-completed {
+    background: hsl(var(--success) / 0.1);
+    color: hsl(142 71% 35%);
+    border-color: hsl(var(--success) / 0.2);
+}
+
+/* Time tracking button */
+.time-button {
+    width: 100%;
+    padding: 1.5rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    transition: all 0.2s ease-in-out;
+}
+
+.time-button:active {
+    transform: scale(0.98);
+}
+
+/* Form styles */
+.form-section {
+    background: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    border: 1px solid hsl(var(--border));
+    margin-bottom: 1.5rem;
+}
+
+.form-section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: hsl(var(--foreground));
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem;
+    text-align: center;
+}
+
+.empty-state-icon {
+    width: 4rem;
+    height: 4rem;
+    color: hsl(var(--muted-foreground));
+    margin-bottom: 1rem;
+}
+
+/* Loading spinner */
+.spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 3px solid hsl(var(--muted));
+    border-top-color: hsl(var(--primary));
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
     to {
         transform: rotate(360deg);
+    }
+}
+
+/* Safe area padding for mobile */
+.safe-bottom {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+    .safe-bottom {
+        padding-bottom: 2rem;
     }
 }
