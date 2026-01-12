@@ -8,6 +8,7 @@ import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
+import { ScrollArea } from '../components/ui/scroll-area';
 import { 
   Camera, 
   Upload, 
@@ -20,7 +21,10 @@ import {
   Building2,
   CheckCircle2,
   ArrowLeft,
-  FileText
+  FileText,
+  Download,
+  Copy,
+  Printer
 } from 'lucide-react';
 import { formatCurrency, fileToBase64 } from '../lib/utils';
 import { toast } from 'sonner';
@@ -51,6 +55,7 @@ export default function AIAnalysisPage() {
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
+  const [showQuote, setShowQuote] = useState(false);
 
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -90,6 +95,7 @@ export default function AIAnalysisPage() {
 
     setAnalyzing(true);
     setResult(null);
+    setShowQuote(false);
 
     try {
       const response = await axios.post(`${API}/ai/analyze-cleaning`, {
@@ -100,11 +106,52 @@ export default function AIAnalysisPage() {
       });
 
       setResult(response.data);
-      toast.success('Analyse erfolgreich!');
+      toast.success('Analyse erfolgreich! Angebot wurde erstellt.');
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Analyse fehlgeschlagen');
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleCopyQuote = () => {
+    if (result?.quote_document) {
+      navigator.clipboard.writeText(result.quote_document);
+      toast.success('Angebot in Zwischenablage kopiert');
+    }
+  };
+
+  const handleDownloadQuote = () => {
+    if (result?.quote_document) {
+      const blob = new Blob([result.quote_document], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Angebot_${result.quote_number}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Angebot heruntergeladen');
+    }
+  };
+
+  const handlePrintQuote = () => {
+    if (result?.quote_document) {
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(`
+        <html>
+          <head>
+            <title>Angebot ${result.quote_number}</title>
+            <style>
+              body { font-family: 'Courier New', monospace; white-space: pre-wrap; padding: 20px; }
+            </style>
+          </head>
+          <body>${result.quote_document}</body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.print();
     }
   };
 
@@ -161,7 +208,7 @@ export default function AIAnalysisPage() {
                 <h1 className="text-2xl font-bold text-slate-900 font-['Outfit']">
                   KI-Reinigungsanalyse
                 </h1>
-                <p className="text-slate-600">Fotos hochladen → Sofort Angebot erhalten</p>
+                <p className="text-slate-600">Fotos hochladen → Automatisches Angebot erhalten</p>
               </div>
             </div>
           </div>
@@ -280,12 +327,12 @@ export default function AIAnalysisPage() {
                 {analyzing ? (
                   <>
                     <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Analysiere...
+                    Analysiere & erstelle Angebot...
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-5 h-5 mr-2" />
-                    Jetzt analysieren
+                    Analysieren & Angebot erstellen
                   </>
                 )}
               </Button>
@@ -294,98 +341,114 @@ export default function AIAnalysisPage() {
             {/* Results Section */}
             <div>
               {result ? (
-                <Card className="border-green-200 bg-green-50/50">
-                  <CardHeader>
-                    <CardTitle className="text-lg flex items-center gap-2 text-green-700">
-                      <CheckCircle2 className="w-5 h-5" />
-                      Analyse-Ergebnis
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    {/* Key Metrics */}
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white rounded-lg p-4 border">
-                        <div className="flex items-center gap-2 text-slate-600 mb-1">
-                          <Building2 className="w-4 h-4" />
-                          <span className="text-sm">Objekttyp</span>
-                        </div>
-                        <p className="text-lg font-semibold">{getRoomTypeLabel(result.room_type)}</p>
-                      </div>
-                      <div className="bg-white rounded-lg p-4 border">
-                        <div className="flex items-center gap-2 text-slate-600 mb-1">
-                          <span className="text-sm">Fläche</span>
-                        </div>
-                        <p className="text-lg font-semibold">{result.area_sqm} m²</p>
-                      </div>
-                      <div className="bg-white rounded-lg p-4 border">
-                        <div className="flex items-center gap-2 text-slate-600 mb-1">
-                          <Clock className="w-4 h-4" />
-                          <span className="text-sm">Geschätzte Zeit</span>
-                        </div>
-                        <p className="text-lg font-semibold">{result.estimated_time_hours} Std.</p>
-                      </div>
-                      <div className="bg-white rounded-lg p-4 border">
-                        <div className="flex items-center gap-2 text-slate-600 mb-1">
-                          <Users className="w-4 h-4" />
-                          <span className="text-sm">Mitarbeiter</span>
-                        </div>
-                        <p className="text-lg font-semibold">{result.workers_needed} Person(en)</p>
-                      </div>
-                    </div>
-
-                    {/* Price Card */}
-                    <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white">
-                      <p className="text-blue-100 mb-2">Ihr Angebot</p>
-                      <div className="flex items-baseline gap-2 mb-4">
-                        <span className="text-4xl font-bold">{formatCurrency(result.monthly_price)}</span>
-                        <span className="text-blue-200">/ Monat</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm text-blue-100">
-                        <span>Pro Reinigung:</span>
-                        <span className="font-medium text-white">{formatCurrency(result.price_per_cleaning)}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm text-blue-100 mt-1">
-                        <span>Frequenz:</span>
-                        <span className="font-medium text-white">{getFrequencyLabel(result.recommended_frequency)}</span>
-                      </div>
-                    </div>
-
-                    {/* Details */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-600">Verschmutzungsgrad</span>
-                        <Badge variant="secondary">{getDirtLevelLabel(result.dirt_level)}</Badge>
-                      </div>
-                      {result.room_description && (
-                        <div>
-                          <p className="text-sm text-slate-600 mb-1">Beschreibung</p>
-                          <p className="text-slate-900">{result.room_description}</p>
-                        </div>
-                      )}
-                      {result.special_requirements?.length > 0 && (
-                        <div>
-                          <p className="text-sm text-slate-600 mb-2">Besondere Anforderungen</p>
-                          <div className="flex flex-wrap gap-2">
-                            {result.special_requirements.map((req, i) => (
-                              <Badge key={i} variant="outline">{req}</Badge>
-                            ))}
+                <div className="space-y-4">
+                  {/* Quick Stats Card */}
+                  <Card className="border-green-200 bg-green-50/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg flex items-center gap-2 text-green-700">
+                        <CheckCircle2 className="w-5 h-5" />
+                        Analyse-Ergebnis
+                        <Badge variant="secondary" className="ml-auto">
+                          #{result.quote_number}
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Key Metrics */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-white rounded-lg p-3 border">
+                          <div className="flex items-center gap-2 text-slate-600 mb-1">
+                            <Building2 className="w-4 h-4" />
+                            <span className="text-xs">Objekttyp</span>
                           </div>
+                          <p className="font-semibold">{getRoomTypeLabel(result.room_type)}</p>
                         </div>
-                      )}
-                    </div>
+                        <div className="bg-white rounded-lg p-3 border">
+                          <span className="text-xs text-slate-600">Fläche</span>
+                          <p className="font-semibold">{result.area_sqm} m²</p>
+                        </div>
+                        <div className="bg-white rounded-lg p-3 border">
+                          <div className="flex items-center gap-2 text-slate-600 mb-1">
+                            <Clock className="w-4 h-4" />
+                            <span className="text-xs">Zeit</span>
+                          </div>
+                          <p className="font-semibold">{result.estimated_time_hours} Std.</p>
+                        </div>
+                        <div className="bg-white rounded-lg p-3 border">
+                          <div className="flex items-center gap-2 text-slate-600 mb-1">
+                            <Users className="w-4 h-4" />
+                            <span className="text-xs">Mitarbeiter</span>
+                          </div>
+                          <p className="font-semibold">{result.workers_needed} Pers.</p>
+                        </div>
+                      </div>
 
-                    {/* Actions */}
-                    <div className="flex gap-3 pt-4 border-t">
-                      <Button className="flex-1" data-testid="create-quote-btn">
-                        <FileText className="w-4 h-4 mr-2" />
-                        Angebot erstellen
-                      </Button>
-                      <Button variant="outline" onClick={() => setResult(null)}>
-                        Neue Analyse
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                      {/* Price Card */}
+                      <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-4 text-white">
+                        <div className="flex items-baseline gap-2 mb-2">
+                          <span className="text-3xl font-bold">{formatCurrency(result.monthly_price)}</span>
+                          <span className="text-blue-200">/ Monat</span>
+                        </div>
+                        <div className="text-sm text-blue-100">
+                          Pro Reinigung: {formatCurrency(result.price_per_cleaning)} • {getFrequencyLabel(result.recommended_frequency)}
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex gap-2">
+                        <Button 
+                          className="flex-1" 
+                          onClick={() => setShowQuote(!showQuote)}
+                          variant={showQuote ? "secondary" : "default"}
+                          data-testid="toggle-quote-btn"
+                        >
+                          <FileText className="w-4 h-4 mr-2" />
+                          {showQuote ? 'Ausblenden' : 'Angebot anzeigen'}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Full Quote Document */}
+                  {showQuote && result.quote_document && (
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <CardTitle className="text-lg">Automatisches Angebot</CardTitle>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={handleCopyQuote}>
+                            <Copy className="w-4 h-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handleDownloadQuote}>
+                            <Download className="w-4 h-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handlePrintQuote}>
+                            <Printer className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <ScrollArea className="h-[400px] rounded-lg border bg-slate-900 p-4">
+                          <pre className="text-green-400 text-xs font-mono whitespace-pre-wrap">
+                            {result.quote_document}
+                          </pre>
+                        </ScrollArea>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* New Analysis Button */}
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={() => {
+                      setResult(null);
+                      setShowQuote(false);
+                      setImages([]);
+                    }}
+                  >
+                    Neue Analyse starten
+                  </Button>
+                </div>
               ) : (
                 <Card className="h-full flex items-center justify-center min-h-[400px]">
                   <div className="text-center p-8">
@@ -396,7 +459,7 @@ export default function AIAnalysisPage() {
                       KI-Analyse bereit
                     </h3>
                     <p className="text-slate-600 max-w-xs mx-auto">
-                      Laden Sie Fotos hoch und die KI analysiert automatisch Fläche, Objekttyp und erstellt ein Angebot.
+                      Laden Sie Fotos hoch und die KI erstellt automatisch ein professionelles Angebot mit Preiskalkulation.
                     </p>
                   </div>
                 </Card>
