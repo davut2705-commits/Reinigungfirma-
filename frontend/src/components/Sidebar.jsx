@@ -59,23 +59,27 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-1">
-        {filteredNavItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-blue-50 text-blue-600'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              )
-            }
-            data-testid={`nav-${item.path.slice(1)}`}
-          >
-            <item.icon className="w-5 h-5" />
-            {item.label}
-          </NavLink>
+        {filteredNavItems.map((item, index) => (
+          item.type === 'divider' ? (
+            <div key={`divider-${index}`} className="h-px bg-slate-100 my-3" />
+          ) : (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-blue-50 text-blue-600'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                )
+              }
+              data-testid={`nav-${item.path.slice(1)}`}
+            >
+              <item.icon className="w-5 h-5" />
+              {item.label}
+            </NavLink>
+          )
         ))}
       </nav>
 
