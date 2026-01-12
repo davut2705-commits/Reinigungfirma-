@@ -253,11 +253,17 @@ function AppRoutes() {
 }
 
 function App() {
+  const [chatOpen, setChatOpen] = useState(false);
+
   return (
     <AuthProvider>
       <BrowserRouter>
         <AppRoutes />
         <Toaster position="top-center" richColors />
+        
+        {/* Global Chat Widget */}
+        <ChatButton onClick={() => setChatOpen(true)} />
+        <ChatWidget isOpen={chatOpen} onClose={() => setChatOpen(false)} isPublic />
       </BrowserRouter>
     </AuthProvider>
   );
