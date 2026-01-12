@@ -1029,7 +1029,8 @@ async def create_quote_from_analysis(data: QuoteRequest, user: dict = Depends(re
     }
     await db.quotes.insert_one(quote_doc)
     
-    return quote_doc
+    # Return without MongoDB _id field
+    return {k: v for k, v in quote_doc.items() if k != "_id"}
 
 @api_router.get("/quotes")
 async def get_quotes(status: Optional[str] = None, user: dict = Depends(require_role([UserRole.ADMIN, UserRole.OFFICE]))):
