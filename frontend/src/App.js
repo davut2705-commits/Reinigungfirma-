@@ -1,4 +1,5 @@
 import "@/App.css";
+import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { Toaster } from "./components/ui/sonner";
@@ -20,6 +21,14 @@ import PlanningPage from "./pages/PlanningPage";
 import EmployeeManagementPage from "./pages/EmployeeManagementPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
+
+// AI & Marketplace Pages
+import AIAnalysisPage from "./pages/AIAnalysisPage";
+import QualityControlPage from "./pages/QualityControlPage";
+import MarketplacePage from "./pages/MarketplacePage";
+
+// Components
+import ChatWidget, { ChatButton } from "./components/ChatWidget";
 
 // Protected route wrapper
 function ProtectedRoute({ children, allowedRoles }) {
