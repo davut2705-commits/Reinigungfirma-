@@ -608,6 +608,203 @@ class CleanFlowAPITester:
             token=cleaner_token
         )
 
+    def test_ai_chat(self):
+        """Test AI chat functionality"""
+        self.log("=== Testing AI Chat ===")
+        
+        # Test basic chat message
+        chat_data = {
+            "message": "Hallo, ich brauche Informationen über Büroreinigung. Was kostet das?"
+        }
+        
+        success, response = self.run_test(
+            "AI Chat - Basic message",
+            "POST",
+            "ai/chat",
+            200,
+            data=chat_data
+        )
+        
+        if success and 'conversation_id' in response:
+            conversation_id = response['conversation_id']
+            self.test_data['conversation_id'] = conversation_id
+            
+            # Test follow-up message with conversation ID
+            followup_data = {
+                "message": "Wie groß ist mein Büro? Es hat etwa 100 Quadratmeter.",
+                "conversation_id": conversation_id
+            }
+            
+            self.run_test(
+                "AI Chat - Follow-up message",
+                "POST",
+                "ai/chat",
+                200,
+                data=followup_data
+            )
+
+    def test_ai_cleaning_analysis(self):
+        """Test AI cleaning analysis functionality"""
+        self.log("=== Testing AI Cleaning Analysis ===")
+        
+        # Create a simple base64 test image (1x1 pixel PNG)
+        test_image_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        
+        analysis_data = {
+            "images": [test_image_base64],
+            "additional_info": "Büroräume mit normaler Verschmutzung",
+            "cleaning_frequency": "1x_weekly",
+            "cleaning_tasks": ["Bodenreinigung", "Staubwischen", "Müllentsorgung"]
+        }
+        
+        success, response = self.run_test(
+            "AI Cleaning Analysis",
+            "POST",
+            "ai/analyze-cleaning",
+            200,
+            data=analysis_data
+        )
+        
+        if success and 'analysis_id' in response:
+            self.test_data['analysis_id'] = response['analysis_id']
+            self.log(f"✅ Analysis completed with ID: {response['analysis_id']}")
+            
+            # Test creating quote from analysis
+            if 'admin' in self.tokens:
+                quote_data = {
+                    "analysis_id": response['analysis_id'],
+                    "customer_name": "Test Kunde für AI Analyse",
+                    "customer_email": "ai-test@example.com",
+                    "customer_phone": "+49 123 456789",
+                    "notes": "Angebot basierend auf AI Analyse"
+                }
+                
+                self.run_test(
+                    "Create quote from AI analysis",
+                    "POST",
+                    "ai/create-quote",
+                    200,
+                    data=quote_data,
+                    token=self.tokens['admin']
+                )
+
+    def test_ai_quality_control(self):
+        """Test AI quality control functionality"""
+        self.log("=== Testing AI Quality Control ===")
+        
+        if 'cleaner' not in self.tokens:
+            self.log("❌ No cleaner token available for quality control tests", "ERROR")
+            return
+        
+        # Create test images (1x1 pixel PNG)
+        test_image_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        
+        qc_data = {
+            "before_images": [test_image_base64],
+            "after_images": [test_image_base64],
+            "checklist_items": ["Boden gereinigt", "Müll entsorgt", "Oberflächen gewischt"]
+        }
+        
+        success, response = self.run_test(
+            "AI Quality Control",
+            "POST",
+            "ai/quality-control",
+            200,
+            data=qc_data,
+            token=self.tokens['cleaner']
+        )
+        
+        if success and 'qc_id' in response:
+            self.test_data['qc_id'] = response['qc_id']
+            self.log(f"✅ Quality control completed with ID: {response['qc_id']}")
+
+    def test_marketplace_functionality(self):
+        """Test marketplace company registration and service requests"""
+        self.log("=== Testing Marketplace Functionality ===")
+        
+        # Test company registration
+        company_data = {
+            "company_name": "Test Reinigungsfirma GmbH",
+            "email": f"firma_{datetime.now().strftime('%H%M%S')}@test.de",
+            "phone": "+49 123 456789",
+            "address": "Firmenstraße 123, 12345 Berlin",
+            "service_areas": ["Berlin", "Potsdam"],
+            "services": ["Büroreinigung", "Fensterreinigung", "Grundreinigung"],
+            "description": "Professionelle Reinigungsdienstleistungen seit 2020"
+        }
+        
+        success, response = self.run_test(
+            "Register marketplace company",
+            "POST",
+            "marketplace/register-company",
+            200,
+            data=company_data
+        )
+        
+        if success and 'id' in response:
+            company_id = response['id']
+            self.test_data['company_id'] = company_id
+            
+            # Test listing companies
+            self.run_test(
+                "List marketplace companies",
+                "GET",
+                "marketplace/companies",
+                200
+            )
+            
+            # Test service request
+            service_request_data = {
+                "location": "Berlin",
+                "services": ["Büroreinigung"],
+                "area_sqm": 150.0,
+                "preferred_date": (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d"),
+                "contact_name": "Max Mustermann",
+                "contact_email": "max@example.com",
+                "contact_phone": "+49 987 654321",
+                "notes": "Wöchentliche Büroreinigung gewünscht"
+            }
+            
+            success, response = self.run_test(
+                "Create service request",
+                "POST",
+                "marketplace/request-service",
+                200,
+                data=service_request_data
+            )
+            
+            if success and 'request_id' in response:
+                self.log(f"✅ Service request created with ID: {response['request_id']}")
+
+    def test_quotes_management(self):
+        """Test quotes management"""
+        self.log("=== Testing Quotes Management ===")
+        
+        if 'admin' not in self.tokens:
+            self.log("❌ No admin token available for quotes tests", "ERROR")
+            return
+            
+        admin_token = self.tokens['admin']
+        
+        # Get all quotes
+        self.run_test(
+            "Get all quotes",
+            "GET",
+            "quotes",
+            200,
+            token=admin_token
+        )
+        
+        # Get pending quotes
+        self.run_test(
+            "Get pending quotes",
+            "GET",
+            "quotes",
+            200,
+            params={"status": "pending"},
+            token=admin_token
+        )
+
     def run_all_tests(self):
         """Run all test suites"""
         self.log("🚀 Starting CleanFlow API Tests")
